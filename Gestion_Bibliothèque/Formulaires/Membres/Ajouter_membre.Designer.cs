@@ -122,7 +122,7 @@
             // 
             pictureAdd.Visible = false;
             pictureAdd.BackColor = Color.White;
-            pictureAdd.Image = Properties.Resources.ajouter;
+            pictureAdd.Image = global::Gestion_Bibliothèque.Properties.Resources.ajouter;
             pictureAdd.Location = new Point(-3, 0);
             pictureAdd.Name = "pictureAdd";
             pictureAdd.Size = new Size(1, 1);
