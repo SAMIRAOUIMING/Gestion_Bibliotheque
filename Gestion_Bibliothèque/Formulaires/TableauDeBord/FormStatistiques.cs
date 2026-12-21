@@ -59,7 +59,7 @@ namespace mon_app
                 });
 
                 DataRow indicateurs = _donnees!.Tables["indicateurs"]!.Rows[0];
-                AjouterIndicateur("Nombre total de livres", Convert.ToInt32(indicateurs["total_livres"]), "Exemplaires au catalogue", Color.FromArgb(230, 239, 232), CouleursBarres[0]);
+                AjouterIndicateur("Nombre de livres", Convert.ToInt32(indicateurs["total_livres"]), "Titres au catalogue", Color.FromArgb(230, 239, 232), CouleursBarres[0]);
                 AjouterIndicateur("Nombre de membres", Convert.ToInt32(indicateurs["total_membres"]), "Membres inscrits", Color.FromArgb(243, 234, 215), Color.FromArgb(133, 95, 53));
                 AjouterIndicateur("Emprunts en cours", Convert.ToInt32(indicateurs["emprunts_en_cours"]), "Dans le délai de retour", Color.FromArgb(230, 239, 232), CouleursBarres[0]);
                 AjouterIndicateur("Emprunts en retard", Convert.ToInt32(indicateurs["emprunts_en_retard"]), "À relancer", Color.FromArgb(248, 229, 221), CouleursBarres[3]);
@@ -336,7 +336,7 @@ namespace mon_app
             StringBuilder csv = new StringBuilder();
             csv.AppendLine("Section;Libellé;Valeur");
             DataRow indicateurs = _donnees!.Tables["indicateurs"]!.Rows[0];
-            AjouterLigneCsv(csv, "Indicateurs", "Nombre total de livres", indicateurs["total_livres"]);
+            AjouterLigneCsv(csv, "Indicateurs", "Nombre de livres", indicateurs["total_livres"]);
             AjouterLigneCsv(csv, "Indicateurs", "Nombre de membres", indicateurs["total_membres"]);
             AjouterLigneCsv(csv, "Indicateurs", "Emprunts en cours", indicateurs["emprunts_en_cours"]);
             AjouterLigneCsv(csv, "Indicateurs", "Emprunts en retard", indicateurs["emprunts_en_retard"]);

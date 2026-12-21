@@ -13,10 +13,30 @@ namespace mon_app
     public partial class acceuil : Form
     {
         private bool _dashboardLoaded;
+        private readonly Panel welcomeBannerPanel = new Panel();
+        private readonly Panel upcomingReturnsPanel = new Panel();
+        private readonly FlowLayoutPanel recentActivityList = new FlowLayoutPanel();
+        private readonly FlowLayoutPanel upcomingReturnsList = new FlowLayoutPanel();
 
         public acceuil()
         {
             InitializeComponent();
+            CreerBanniereBienvenue();
+            CreerPanneauProchainsRetours();
+            recentLoansGrid.Visible = false;
+            recentActivityList.BackColor = Color.White;
+            recentActivityList.FlowDirection = FlowDirection.TopDown;
+            recentActivityList.WrapContents = false;
+            recentActivityList.AutoScroll = true;
+            recentActivityList.SizeChanged += (_, _) => AjusterLargeurLignes(recentActivityList);
+            upcomingReturnsList.BackColor = Color.White;
+            upcomingReturnsList.FlowDirection = FlowDirection.TopDown;
+            upcomingReturnsList.WrapContents = false;
+            upcomingReturnsList.AutoScroll = true;
+            upcomingReturnsList.SizeChanged += (_, _) => AjusterLargeurLignes(upcomingReturnsList);
+            recentActivityPanel.Controls.Add(recentActivityList);
+            recentActivityPanel.SizeChanged += (_, _) => PositionnerListesActivite();
+            upcomingReturnsPanel.SizeChanged += (_, _) => PositionnerListesActivite();
             panel2.ClientSizeChanged += panel2_ClientSizeChanged;
             popularBooksPanel.SizeChanged += (_, _) => AjusterLignesLivresPopulaires();
             popularRowOnePanel.SizeChanged += (_, _) => AjusterLignesLivresPopulaires();
@@ -47,10 +67,19 @@ namespace mon_app
             }
 
             bool dispositionEtroite = largeurContenu < 760;
-            dashboardDatePanel.Visible = !dispositionEtroite;
-            dashboardTitleLabel.Width = dispositionEtroite
-                ? Math.Max(200, largeurContenu - 12)
-                : Math.Max(200, dashboardDatePanel.Left - dashboardTitleLabel.Left - 12);
+            dashboardHeaderPanel.SetBounds(0, 0, largeurContenu, 145);
+            dashboardBrandLabel.Visible = false;
+            dashboardWelcomeLabel.Visible = false;
+            welcomeBannerPanel.SetBounds(0, 155, largeurContenu, 108);
+            statisticsTable.Top = 279;
+            int largeurDate = Math.Min(225, Math.Max(170, largeurContenu / 3));
+            dashboardDatePanel.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            dashboardDatePanel.SetBounds(Math.Max(18, largeurContenu - largeurDate - 18), 18, largeurDate, 52);
+            dashboardDatePanel.Visible = true;
+            dashboardTitleLabel.Width = Math.Max(120,
+                dashboardDatePanel.Left - dashboardTitleLabel.Left - 12);
+            dashboardBrandLabel.Width = Math.Max(120,
+                dashboardDatePanel.Left - dashboardBrandLabel.Left - 12);
             dashboardWelcomeLabel.Width = Math.Max(200, largeurContenu - 12);
 
             statisticsTable.SuspendLayout();
@@ -70,10 +99,12 @@ namespace mon_app
                 statisticsTable.SetCellPosition(totalMembersCard, new TableLayoutPanelCellPosition(0, 1));
                 statisticsTable.SetCellPosition(currentLoansCard, new TableLayoutPanelCellPosition(0, 2));
                 statisticsTable.SetCellPosition(overdueLoansCard, new TableLayoutPanelCellPosition(0, 3));
-                popularBooksPanel.Top = 1010;
-                recentActivityPanel.Top = 1380;
-                categoryChartPanel.Top = 1735;
-                dashboardContentPanel.Height = 2110;
+                popularBooksPanel.Top = 1134;
+                recentActivityPanel.Top = 1504;
+                recentActivityPanel.Width = largeurContenu;
+                upcomingReturnsPanel.SetBounds(0, 1859, largeurContenu, 340);
+                categoryChartPanel.Top = 2214;
+                dashboardContentPanel.Height = 2589;
             }
             else
             {
@@ -88,10 +119,25 @@ namespace mon_app
                 statisticsTable.SetCellPosition(totalMembersCard, new TableLayoutPanelCellPosition(1, 0));
                 statisticsTable.SetCellPosition(currentLoansCard, new TableLayoutPanelCellPosition(0, 1));
                 statisticsTable.SetCellPosition(overdueLoansCard, new TableLayoutPanelCellPosition(1, 1));
-                popularBooksPanel.Top = 590;
-                recentActivityPanel.Top = 960;
-                categoryChartPanel.Top = 1315;
-                dashboardContentPanel.Height = 1690;
+                popularBooksPanel.Top = 714;
+                recentActivityPanel.Top = 1084;
+                if (largeurContenu >= 1100)
+                {
+                    int espace = 16;
+                    int largeurActivite = (largeurContenu - espace) * 62 / 100;
+                    recentActivityPanel.SetBounds(0, 1084, largeurActivite, 340);
+                    upcomingReturnsPanel.SetBounds(largeurActivite + espace, 1084,
+                                                   largeurContenu - largeurActivite - espace, 340);
+                    categoryChartPanel.Top = 1439;
+                    dashboardContentPanel.Height = 1814;
+                }
+                else
+                {
+                    recentActivityPanel.SetBounds(0, 1084, largeurContenu, 340);
+                    upcomingReturnsPanel.SetBounds(0, 1439, largeurContenu, 340);
+                    categoryChartPanel.Top = 1794;
+                    dashboardContentPanel.Height = 2169;
+                }
             }
             statisticsTable.ResumeLayout(true);
             AjusterCartesStatistiques();
@@ -110,8 +156,8 @@ namespace mon_app
                 int largeur = cartes[i].ClientSize.Width;
                 int largeurTexte = Math.Max(80, largeur - 110);
                 titres[i].SetBounds(18, 12, largeurTexte, 28);
-                valeurs[i].SetBounds(18, 44, largeurTexte, 50);
-                sousTitres[i].SetBounds(18, 98, Math.Max(80, largeur - 36), 28);
+                valeurs[i].SetBounds(18, 44, largeurTexte, 62);
+                sousTitres[i].SetBounds(18, 112, Math.Max(80, largeur - 36), 28);
                 icones[i].SetBounds(Math.Max(18, largeur - 64), 16, 46, 46);
             }
         }
@@ -206,7 +252,8 @@ namespace mon_app
                     nombres[i].Text = $"{Convert.ToInt32(livre["nombre_emprunts"]).ToString("N0", francais)} emprunts";
                 }
 
-                recentLoansGrid.DataSource = donnees.Tables["activite_recente"];
+                AfficherActiviteRecente(donnees.Tables["activite_recente"]!);
+                AfficherProchainsRetours(donnees.Tables["prochains_retours"]!);
                 ChargerCategories(donnees.Tables["categories"]!);
             }
             catch (SqlException ex)
@@ -249,33 +296,282 @@ namespace mon_app
             }
         }
 
-        private void recentLoansGrid_CellFormatting(object sender, DataGridViewCellFormattingEventArgs e)
+        private void CreerBanniereBienvenue()
         {
-            if (e.RowIndex < 0 || e.ColumnIndex < 0 || e.ColumnIndex >= recentLoansGrid.Columns.Count)
+            welcomeBannerPanel.BackColor = Color.FromArgb(18, 68, 42);
+            welcomeBannerPanel.Name = "welcomeBannerPanel";
+            welcomeBannerPanel.Paint += (_, e) =>
             {
-                return;
+                using SolidBrush bande = new SolidBrush(Color.FromArgb(65, 255, 255, 255));
+                using SolidBrush bandeClaire = new SolidBrush(Color.FromArgb(38, 255, 255, 255));
+                Point[] premiereBande =
+                {
+                    new Point(welcomeBannerPanel.Width * 58 / 100, 0),
+                    new Point(welcomeBannerPanel.Width * 65 / 100, 0),
+                    new Point(welcomeBannerPanel.Width * 58 / 100, welcomeBannerPanel.Height),
+                    new Point(welcomeBannerPanel.Width * 51 / 100, welcomeBannerPanel.Height)
+                };
+                Point[] secondeBande =
+                {
+                    new Point(welcomeBannerPanel.Width * 64 / 100, 0),
+                    new Point(welcomeBannerPanel.Width * 68 / 100, 0),
+                    new Point(welcomeBannerPanel.Width * 61 / 100, welcomeBannerPanel.Height),
+                    new Point(welcomeBannerPanel.Width * 57 / 100, welcomeBannerPanel.Height)
+                };
+                e.Graphics.FillPolygon(bande, premiereBande);
+                e.Graphics.FillPolygon(bandeClaire, secondeBande);
+            };
+
+            Label titre = new Label
+            {
+                AutoSize = true,
+                BackColor = Color.Transparent,
+                Font = new Font("Segoe UI", 18F, FontStyle.Bold),
+                ForeColor = Color.White,
+                Location = new Point(22, 20),
+                Text = "Bienvenue dans votre bibliothèque"
+            };
+            Label sousTitre = new Label
+            {
+                AutoSize = true,
+                BackColor = Color.Transparent,
+                Font = new Font("Segoe UI", 10F, FontStyle.Italic),
+                ForeColor = Color.FromArgb(218, 231, 220),
+                Location = new Point(24, 66),
+                Text = "Gérez votre bibliothèque en toute simplicité"
+            };
+            welcomeBannerPanel.Controls.Add(titre);
+            welcomeBannerPanel.Controls.Add(sousTitre);
+            dashboardContentPanel.Controls.Add(welcomeBannerPanel);
+            welcomeBannerPanel.SendToBack();
+        }
+
+        private void CreerPanneauProchainsRetours()
+        {
+            upcomingReturnsPanel.BackColor = Color.White;
+            upcomingReturnsPanel.BorderStyle = BorderStyle.FixedSingle;
+            upcomingReturnsPanel.Name = "upcomingReturnsPanel";
+
+            Label titre = new Label
+            {
+                Font = new Font("Georgia", 19F),
+                ForeColor = Color.FromArgb(39, 67, 57),
+                Location = new Point(22, 16),
+                Size = new Size(320, 42),
+                Text = "Prochains retours"
+            };
+            Label sousTitre = new Label
+            {
+                Font = new Font("Segoe UI", 9F),
+                ForeColor = Color.FromArgb(91, 91, 86),
+                Location = new Point(23, 57),
+                Size = new Size(320, 28),
+                Text = "Échéances des emprunts en cours"
+            };
+            Button voirTout = new Button
+            {
+                Anchor = AnchorStyles.Top | AnchorStyles.Right,
+                BackColor = Color.White,
+                FlatStyle = FlatStyle.Flat,
+                Font = new Font("Segoe UI", 9F, FontStyle.Bold),
+                ForeColor = Color.FromArgb(39, 96, 130),
+                Location = new Point(220, 24),
+                Size = new Size(120, 32),
+                Text = "Voir tout  →",
+                UseVisualStyleBackColor = false
+            };
+            voirTout.FlatAppearance.BorderSize = 0;
+            voirTout.Click += voirTousEmpruntsButton_Click;
+
+            upcomingReturnsPanel.Controls.Add(titre);
+            upcomingReturnsPanel.Controls.Add(sousTitre);
+            upcomingReturnsPanel.Controls.Add(voirTout);
+            upcomingReturnsPanel.Controls.Add(upcomingReturnsList);
+            dashboardContentPanel.Controls.Add(upcomingReturnsPanel);
+            PositionnerListesActivite();
+        }
+
+        private void PositionnerListesActivite()
+        {
+            recentActivityList.SetBounds(18, 96, Math.Max(0, recentActivityPanel.ClientSize.Width - 36),
+                                         Math.Max(0, recentActivityPanel.ClientSize.Height - 108));
+            upcomingReturnsList.SetBounds(18, 96, Math.Max(0, upcomingReturnsPanel.ClientSize.Width - 36),
+                                          Math.Max(0, upcomingReturnsPanel.ClientSize.Height - 108));
+        }
+
+        private static void AjusterLargeurLignes(FlowLayoutPanel liste)
+        {
+            int largeur = Math.Max(0, liste.ClientSize.Width - 24);
+            foreach (Control ligne in liste.Controls)
+            {
+                ligne.Width = largeur;
+            }
+        }
+
+        private void AfficherActiviteRecente(DataTable activites)
+        {
+            recentActivityList.SuspendLayout();
+            recentActivityList.Controls.Clear();
+            foreach (DataRow activite in activites.Rows)
+            {
+                string statut = Convert.ToString(activite["statut"]) ?? string.Empty;
+                string livre = Convert.ToString(activite["livre"]) ?? string.Empty;
+                string membre = Convert.ToString(activite["membre"]) ?? string.Empty;
+                DateTime date = Convert.ToDateTime(activite["date_activite"]);
+                Panel ligne = new Panel
+                {
+                    BackColor = Color.White,
+                    Margin = new Padding(0, 0, 0, 2),
+                    Size = new Size(Math.Max(200, recentActivityList.ClientSize.Width - 24), 54)
+                };
+                Panel iconeFond = new Panel
+                {
+                    BackColor = Color.FromArgb(230, 239, 232),
+                    Location = new Point(2, 11),
+                    Size = new Size(32, 32)
+                };
+                Label icone = new Label
+                {
+                    Dock = DockStyle.Fill,
+                    Font = new Font("Segoe UI Symbol", 13F, FontStyle.Bold),
+                    ForeColor = Color.FromArgb(39, 87, 59),
+                    Text = statut == "Retourné" ? "↶" : "↗",
+                    TextAlign = ContentAlignment.MiddleCenter
+                };
+                iconeFond.Controls.Add(icone);
+                Label action = new Label
+                {
+                    Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+                    Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
+                    ForeColor = Color.FromArgb(38, 42, 39),
+                    Location = new Point(48, 4),
+                    Size = new Size(Math.Max(100, ligne.Width - 160), 22),
+                    Text = Convert.ToString(activite["type_activite"]) ?? "Emprunt"
+                };
+                Label detail = new Label
+                {
+                    Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+                    Font = new Font("Segoe UI", 9F),
+                    ForeColor = Color.FromArgb(91, 91, 86),
+                    Location = new Point(48, 27),
+                    Size = new Size(Math.Max(100, ligne.Width - 160), 22),
+                    Text = $"{livre} · {membre} · {statut}"
+                };
+                Label dateLabel = new Label
+                {
+                    Anchor = AnchorStyles.Top | AnchorStyles.Right,
+                    Font = new Font("Segoe UI", 8.5F),
+                    ForeColor = Color.FromArgb(91, 91, 86),
+                    Location = new Point(ligne.Width - 105, 13),
+                    Size = new Size(98, 28),
+                    Text = date.ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("fr-FR")),
+                    TextAlign = ContentAlignment.MiddleRight
+                };
+                ligne.Controls.Add(iconeFond);
+                ligne.Controls.Add(action);
+                ligne.Controls.Add(detail);
+                ligne.Controls.Add(dateLabel);
+                recentActivityList.Controls.Add(ligne);
             }
 
-            DataGridViewColumn colonne = recentLoansGrid.Columns[e.ColumnIndex];
-            if (!string.Equals(colonne.DataPropertyName, "statut", StringComparison.OrdinalIgnoreCase)
-                && !string.Equals(colonne.Name, "statut", StringComparison.OrdinalIgnoreCase))
+            if (activites.Rows.Count == 0)
             {
-                return;
+                recentActivityList.Controls.Add(new Label
+                {
+                    AutoSize = true,
+                    Font = new Font("Segoe UI", 9.5F),
+                    ForeColor = Color.FromArgb(91, 91, 86),
+                    Margin = new Padding(4, 12, 0, 0),
+                    Text = "Aucune activité enregistrée."
+                });
             }
 
-            string statut = Convert.ToString(e.Value) ?? string.Empty;
-            e.CellStyle.ForeColor = Color.FromArgb(110, 67, 25);
-            e.CellStyle.BackColor = Color.FromArgb(252, 240, 218);
-            if (statut == "En retard")
+            AjusterLargeurLignes(recentActivityList);
+            recentActivityList.ResumeLayout(true);
+        }
+
+        private void AfficherProchainsRetours(DataTable retours)
+        {
+            upcomingReturnsList.SuspendLayout();
+            upcomingReturnsList.Controls.Clear();
+            CultureInfo francais = CultureInfo.GetCultureInfo("fr-FR");
+            DateTime aujourdHui = DateTime.Today;
+
+            foreach (DataRow retour in retours.Rows)
             {
-                e.CellStyle.ForeColor = Color.FromArgb(145, 62, 43);
-                e.CellStyle.BackColor = Color.FromArgb(248, 229, 221);
+                string livre = Convert.ToString(retour["livre"]) ?? string.Empty;
+                string membre = Convert.ToString(retour["membre"]) ?? string.Empty;
+                DateTime echeance = Convert.ToDateTime(retour["date_retour_prevue"]);
+                string badge = echeance.Date == aujourdHui
+                    ? "Aujourd’hui"
+                    : echeance.Date == aujourdHui.AddDays(1)
+                        ? "Demain"
+                        : echeance.ToString("dd/MM/yyyy", francais);
+                Panel ligne = new Panel
+                {
+                    BackColor = Color.White,
+                    Margin = new Padding(0, 0, 0, 2),
+                    Size = new Size(Math.Max(200, upcomingReturnsList.ClientSize.Width - 24), 48)
+                };
+                Label titre = new Label
+                {
+                    Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+                    Font = new Font("Segoe UI", 9.5F, FontStyle.Bold),
+                    ForeColor = Color.FromArgb(38, 42, 39),
+                    Location = new Point(4, 2),
+                    Size = new Size(Math.Max(100, ligne.Width - 142), 22),
+                    Text = livre
+                };
+                Label sousTitre = new Label
+                {
+                    Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right,
+                    Font = new Font("Segoe UI", 8.5F),
+                    ForeColor = Color.FromArgb(91, 91, 86),
+                    Location = new Point(4, 24),
+                    Size = new Size(Math.Max(100, ligne.Width - 142), 20),
+                    Text = membre
+                };
+                Color couleurFond = echeance.Date == aujourdHui
+                    ? Color.FromArgb(230, 239, 232)
+                    : echeance.Date == aujourdHui.AddDays(1)
+                        ? Color.FromArgb(225, 238, 247)
+                        : Color.FromArgb(239, 231, 250);
+                Color couleurTexte = echeance.Date == aujourdHui
+                    ? Color.FromArgb(49, 85, 68)
+                    : echeance.Date == aujourdHui.AddDays(1)
+                        ? Color.FromArgb(39, 96, 130)
+                        : Color.FromArgb(101, 69, 150);
+                Label dateLabel = new Label
+                {
+                    Anchor = AnchorStyles.Top | AnchorStyles.Right,
+                    BackColor = couleurFond,
+                    Font = new Font("Segoe UI", 8F, FontStyle.Bold),
+                    ForeColor = couleurTexte,
+                    Location = new Point(ligne.Width - 112, 9),
+                    Size = new Size(106, 30),
+                    Text = badge,
+                    TextAlign = ContentAlignment.MiddleCenter
+                };
+                ligne.Controls.Add(titre);
+                ligne.Controls.Add(sousTitre);
+                ligne.Controls.Add(dateLabel);
+                upcomingReturnsList.Controls.Add(ligne);
             }
-            else if (statut == "Retourné")
+
+            if (retours.Rows.Count == 0)
             {
-                e.CellStyle.ForeColor = Color.FromArgb(49, 85, 68);
-                e.CellStyle.BackColor = Color.FromArgb(230, 239, 232);
+                upcomingReturnsList.Controls.Add(new Label
+                {
+                    AutoSize = true,
+                    Font = new Font("Segoe UI", 9.5F),
+                    ForeColor = Color.FromArgb(91, 91, 86),
+                    Margin = new Padding(4, 12, 0, 0),
+                    Text = "Aucun retour à venir."
+                });
             }
+
+            AjusterLargeurLignes(upcomingReturnsList);
+            upcomingReturnsList.ResumeLayout(true);
         }
 
         private void categoriesButton_Click(object sender, EventArgs e)

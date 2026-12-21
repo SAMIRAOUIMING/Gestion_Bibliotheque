@@ -87,7 +87,7 @@ namespace mon_app
             libraryLabel.Name = "libraryLabel";
             libraryLabel.Size = new Size(300, 28);
             libraryLabel.TabIndex = 0;
-            libraryLabel.Text = "BIBLIOTHÈQUE MUNICIPALE";
+            libraryLabel.Text = "BIBLIOTHÈQUE";
             // 
             // titleLabel
             // 
@@ -377,7 +377,7 @@ namespace mon_app
             MinimumSize = new Size(1000, 700);
             Name = "FormStatistiques";
             StartPosition = FormStartPosition.CenterParent;
-            Text = "Statistiques et export - Bibliothèque municipale";
+            Text = "Statistiques et export";
             Load += FormStatistiques_Load;
             ((System.ComponentModel.ISupportInitialize)overdueGrid).EndInit();
             categoriesPanel.ResumeLayout(false);

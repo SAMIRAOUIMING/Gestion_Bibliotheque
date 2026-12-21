@@ -40,7 +40,7 @@ namespace mon_app
             titleLibraryLabel.Name = "titleLibraryLabel";
             titleLibraryLabel.Size = new Size(405, 28);
             titleLibraryLabel.TabIndex = 0;
-            titleLibraryLabel.Text = "B I B L I O T H È Q U E  M U N I C I P A L E";
+            titleLibraryLabel.Text = "B I B L I O T H È Q U E";
             // 
             // titleLabel
             // 
@@ -107,11 +107,14 @@ namespace mon_app
             // 
             membresGrid.AllowUserToAddRows = false;
             membresGrid.AllowUserToDeleteRows = false;
+            membresGrid.AllowUserToResizeColumns = false;
+            membresGrid.AllowUserToResizeRows = false;
             membresGrid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
             membresGrid.BackgroundColor = Color.White;
             membresGrid.BorderStyle = BorderStyle.None;
             membresGrid.CellBorderStyle = DataGridViewCellBorderStyle.SingleHorizontal;
-            membresGrid.ColumnHeadersHeight = 48;
+            membresGrid.ColumnHeadersHeight = 60;
+            membresGrid.ColumnHeadersHeightSizeMode = DataGridViewColumnHeadersHeightSizeMode.DisableResizing;
             membresGrid.Columns.AddRange(new DataGridViewColumn[] { historiqueAction, modifierAction, supprimerAction });
             membresGrid.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
             membresGrid.Location = new Point(0, 90);

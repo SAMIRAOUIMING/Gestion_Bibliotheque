@@ -46,7 +46,7 @@ namespace mon_app
             libraryLabel.Name = "libraryLabel";
             libraryLabel.Size = new Size(405, 28);
             libraryLabel.TabIndex = 0;
-            libraryLabel.Text = "B I B L I O T H È Q U E  M U N I C I P A L E";
+            libraryLabel.Text = "B I B L I O T H È Q U E";
             // 
             // titleLabel
             // 

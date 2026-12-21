@@ -51,7 +51,7 @@
             titleLibraryLabel.Location = new Point(22, 18);
             titleLibraryLabel.Name = "titleLibraryLabel";
             titleLibraryLabel.Size = new Size(260, 23);
-            titleLibraryLabel.Text = "B I B L I O T H È Q U E  M U N I C I P A L E";
+            titleLibraryLabel.Text = "B I B L I O T H È Q U E";
             // 
             // titleLabel
             // 

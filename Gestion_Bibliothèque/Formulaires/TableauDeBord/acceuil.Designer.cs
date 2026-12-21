@@ -199,30 +199,33 @@
             // 
             brandIcon.Font = new Font("Segoe UI", 18F, FontStyle.Bold);
             brandIcon.ForeColor = Color.FromArgb(190, 211, 199);
-            brandIcon.Location = new Point(16, 16);
+            brandIcon.Location = new Point(16, 17);
             brandIcon.Name = "brandIcon";
-            brandIcon.Size = new Size(32, 34);
+            brandIcon.Size = new Size(34, 36);
             brandIcon.TabIndex = 0;
             brandIcon.Text = "▣";
             brandIcon.TextAlign = ContentAlignment.MiddleCenter;
             // 
             // brandTitle
             // 
-            brandTitle.Font = new Font("Segoe UI", 12F, FontStyle.Bold);
+            brandTitle.AutoSize = true;
+            brandTitle.Font = new Font("Segoe UI", 14F, FontStyle.Bold);
             brandTitle.ForeColor = Color.White;
-            brandTitle.Location = new Point(52, 16);
+            brandTitle.Location = new Point(58, 10);
             brandTitle.Name = "brandTitle";
-            brandTitle.Size = new Size(180, 25);
+            brandTitle.Size = new Size(180, 32);
             brandTitle.TabIndex = 1;
             brandTitle.Text = "Bibliothèque";
+            brandTitle.TextAlign = ContentAlignment.MiddleLeft;
             // 
             // brandSubtitle
             // 
-            brandSubtitle.Font = new Font("Segoe UI", 7F, FontStyle.Bold);
-            brandSubtitle.ForeColor = Color.FromArgb(190, 211, 199);
-            brandSubtitle.Location = new Point(53, 41);
+            brandSubtitle.AutoSize = true;
+            brandSubtitle.Font = new Font("Segoe UI", 8F, FontStyle.Bold);
+            brandSubtitle.ForeColor = Color.FromArgb(228, 240, 233);
+            brandSubtitle.Location = new Point(58, 44);
             brandSubtitle.Name = "brandSubtitle";
-            brandSubtitle.Size = new Size(175, 18);
+            brandSubtitle.Size = new Size(175, 22);
             brandSubtitle.TabIndex = 2;
             brandSubtitle.Text = "ESPACE DE GESTION";
             // 
@@ -230,7 +233,7 @@
             // 
             overviewTitle.Font = new Font("Segoe UI", 7F, FontStyle.Bold);
             overviewTitle.ForeColor = Color.FromArgb(190, 211, 199);
-            overviewTitle.Location = new Point(16, 75);
+            overviewTitle.Location = new Point(16, 82);
             overviewTitle.Name = "overviewTitle";
             overviewTitle.Size = new Size(220, 18);
             overviewTitle.TabIndex = 3;
@@ -482,7 +485,7 @@
             dashboardBrandLabel.Name = "dashboardBrandLabel";
             dashboardBrandLabel.Size = new Size(400, 22);
             dashboardBrandLabel.TabIndex = 0;
-            dashboardBrandLabel.Text = "BIBLIOTHÈQUE MUNICIPALE";
+            dashboardBrandLabel.Text = "BIBLIOTHÈQUE";
             dashboardBrandLabel.TextAlign = ContentAlignment.MiddleLeft;
             // 
             // dashboardTitleLabel
@@ -514,7 +517,8 @@
             dashboardDatePanel.BorderStyle = BorderStyle.FixedSingle;
             dashboardDatePanel.Controls.Add(dashboardDateIconLabel);
             dashboardDatePanel.Controls.Add(dashboardDateLabel);
-            dashboardDatePanel.Location = new Point(484, 38);
+            dashboardDatePanel.Anchor = AnchorStyles.Top | AnchorStyles.Right;
+            dashboardDatePanel.Location = new Point(484, 18);
             dashboardDatePanel.Name = "dashboardDatePanel";
             dashboardDatePanel.Size = new Size(225, 52);
             dashboardDatePanel.TabIndex = 0;
@@ -583,7 +587,7 @@
             totalBooksTitleLabel.Name = "totalBooksTitleLabel";
             totalBooksTitleLabel.Size = new Size(260, 28);
             totalBooksTitleLabel.TabIndex = 0;
-            totalBooksTitleLabel.Text = "Nombre total de livres";
+            totalBooksTitleLabel.Text = "Nombre de livres";
             totalBooksTitleLabel.TextAlign = ContentAlignment.MiddleLeft;
             // 
             // totalBooksValueLabel
@@ -605,7 +609,7 @@
             totalBooksSubtitleLabel.Name = "totalBooksSubtitleLabel";
             totalBooksSubtitleLabel.Size = new Size(280, 25);
             totalBooksSubtitleLabel.TabIndex = 2;
-            totalBooksSubtitleLabel.Text = "Exemplaires au catalogue";
+            totalBooksSubtitleLabel.Text = "Titres au catalogue";
             // 
             // totalBooksIconPanel
             // 
@@ -1163,7 +1167,7 @@
             recentActivitySubtitleLabel.Name = "recentActivitySubtitleLabel";
             recentActivitySubtitleLabel.Size = new Size(450, 28);
             recentActivitySubtitleLabel.TabIndex = 1;
-            recentActivitySubtitleLabel.Text = "Derniers emprunts enregistrés";
+            recentActivitySubtitleLabel.Text = "Derniers emprunts et retours enregistrés";
             // 
             // seeAllLoansButton
             // 
@@ -1186,6 +1190,7 @@
             recentLoansGrid.AllowUserToAddRows = false;
             recentLoansGrid.AllowUserToDeleteRows = false;
             recentLoansGrid.AllowUserToResizeRows = false;
+            recentLoansGrid.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
             dataGridViewCellStyle1.BackColor = Color.FromArgb(250, 248, 244);
             recentLoansGrid.AlternatingRowsDefaultCellStyle = dataGridViewCellStyle1;
             recentLoansGrid.Anchor = AnchorStyles.Top | AnchorStyles.Bottom | AnchorStyles.Left | AnchorStyles.Right;
@@ -1210,6 +1215,7 @@
             dataGridViewCellStyle3.SelectionForeColor = Color.FromArgb(39, 52, 45);
             dataGridViewCellStyle3.WrapMode = DataGridViewTriState.False;
             recentLoansGrid.DefaultCellStyle = dataGridViewCellStyle3;
+            recentLoansGrid.Dock = DockStyle.Bottom;
             recentLoansGrid.EnableHeadersVisualStyles = false;
             recentLoansGrid.Location = new Point(0, 100);
             recentLoansGrid.Name = "recentLoansGrid";
@@ -1218,9 +1224,8 @@
             recentLoansGrid.RowHeadersWidth = 62;
             recentLoansGrid.RowTemplate.Height = 45;
             recentLoansGrid.SelectionMode = DataGridViewSelectionMode.FullRowSelect;
-            recentLoansGrid.Size = new Size(21, 238);
+            recentLoansGrid.Size = new Size(750, 238);
             recentLoansGrid.TabIndex = 3;
-            recentLoansGrid.CellFormatting += recentLoansGrid_CellFormatting;
             // 
             // categoryChartPanel
             // 
@@ -1483,7 +1488,7 @@
             MainMenuStrip = menuStrip1;
             MinimumSize = new Size(1000, 650);
             Name = "acceuil";
-            Text = "Tableau de bord - Bibliothèque municipale";
+            Text = "Tableau de bord";
             Activated += acceuil_Activated;
             Load += acceuil_Load;
             panel1.ResumeLayout(false);

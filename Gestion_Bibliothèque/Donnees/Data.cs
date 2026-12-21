@@ -864,7 +864,7 @@ namespace mon_app
             using SqlConnection cnx = new SqlConnection(ConnectionString);
             using SqlDataAdapter da = new SqlDataAdapter(
                 @"SELECT
-                    (SELECT COALESCE(SUM(nb_exemplaires), 0) FROM livre) AS total_livres,
+                    (SELECT COUNT(*) FROM livre) AS total_livres,
                     (SELECT COUNT(*) FROM Membres) AS total_membres,
                     (SELECT COUNT(*) FROM Emprunts
                      WHERE date_retour_effective IS NULL
@@ -884,8 +884,10 @@ namespace mon_app
 
                   SELECT TOP 4
                          COALESCE(m.prenom + ' ' + m.nom, N'Membre inconnu') AS membre,
-                         l.titre AS livre,
-                         e.date_emprunt,
+                         COALESCE(l.titre, N'Livre inconnu') AS livre,
+                         CASE WHEN e.date_retour_effective IS NOT NULL
+                              THEN N'Retour de livre' ELSE N'Emprunt enregistré' END AS type_activite,
+                         COALESCE(e.date_retour_effective, e.date_emprunt) AS date_activite,
                          CASE
                              WHEN e.date_retour_effective IS NOT NULL THEN N'Retourné'
                              WHEN e.date_retour_prevue < CAST(GETDATE() AS date) THEN N'En retard'
@@ -894,7 +896,18 @@ namespace mon_app
                   FROM Emprunts e
                   LEFT JOIN membres m ON m.id_membre = e.id_membre
                   LEFT JOIN livre l ON l.id_livre = e.id_livre
-                  ORDER BY e.date_emprunt DESC, e.id_Emprunt DESC;
+                  ORDER BY COALESCE(e.date_retour_effective, e.date_emprunt) DESC, e.id_Emprunt DESC;
+
+                  SELECT TOP 4
+                         COALESCE(l.titre, N'Livre inconnu') AS livre,
+                         COALESCE(m.prenom + ' ' + m.nom, N'Membre inconnu') AS membre,
+                         e.date_retour_prevue
+                  FROM Emprunts e
+                  LEFT JOIN membres m ON m.id_membre = e.id_membre
+                  LEFT JOIN livre l ON l.id_livre = e.id_livre
+                  WHERE e.date_retour_effective IS NULL
+                    AND e.date_retour_prevue >= CAST(GETDATE() AS date)
+                  ORDER BY e.date_retour_prevue, e.id_Emprunt;
 
                   SELECT TOP 6 c.libelle AS categorie,
                          COALESCE(SUM(l.nb_exemplaires), 0) AS nombre_exemplaires
@@ -908,7 +921,8 @@ namespace mon_app
             tableauDeBord.Tables[0].TableName = "indicateurs";
             tableauDeBord.Tables[1].TableName = "livres_populaires";
             tableauDeBord.Tables[2].TableName = "activite_recente";
-            tableauDeBord.Tables[3].TableName = "categories";
+            tableauDeBord.Tables[3].TableName = "prochains_retours";
+            tableauDeBord.Tables[4].TableName = "categories";
             return tableauDeBord;
         }
 
