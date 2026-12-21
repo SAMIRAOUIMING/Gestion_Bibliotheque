@@ -5,9 +5,15 @@ namespace mon_app
 {
     public partial class FormAuteur : Form
     {
+        private readonly PaginationGrille pagination;
+
         public FormAuteur()
         {
             InitializeComponent();
+            pagination = new PaginationGrille(cardPanel, auteursGrid);
+            pagination.PageChanged += async (_, _) => await ChargerAuteursAsync();
+            RaccourcisClavier.ConfigurerListe(this, () => rechercheTextBox.Focus(),
+                () => ajouterButton.PerformClick(), () => _ = ChargerAuteursAsync());
             Load += async (_, _) => await ChargerAuteursAsync();
         }
 
@@ -16,12 +22,20 @@ namespace mon_app
             try
             {
                 string recherche = rechercheTextBox.Text.Trim();
+                PageDonnees page = default!;
                 await IndicateurChargement.ExecuterAsync(this, async () =>
                 {
-                    DataTable auteurs = await Task.Run(() => Data.ListeAuteursGestion(recherche));
-                    auteursGrid.DataSource = auteurs;
-                    auteursGrid.ClearSelection();
+                    page = await Task.Run(() => Data.ListeAuteursGestionPage(
+                        recherche, pagination.PageIndex, PaginationGrille.TaillePage));
                 });
+                if (pagination.DefinirTotal(page.Total))
+                {
+                    page = await Task.Run(() => Data.ListeAuteursGestionPage(
+                        recherche, pagination.PageIndex, PaginationGrille.TaillePage));
+                    pagination.DefinirTotal(page.Total);
+                }
+                auteursGrid.DataSource = page.Donnees;
+                auteursGrid.ClearSelection();
             }
             catch (SqlException ex)
             {
@@ -41,6 +55,7 @@ namespace mon_app
 
         private async void rechercheTextBox_TextChanged(object? sender, EventArgs e)
         {
+            pagination.Reinitialiser();
             await ChargerAuteursAsync();
         }
 

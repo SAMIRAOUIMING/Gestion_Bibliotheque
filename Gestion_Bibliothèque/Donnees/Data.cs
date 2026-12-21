@@ -1,15 +1,51 @@
 ﻿using Microsoft.Data.SqlClient;
 using System.Data;
+using System.Net.Mail;
 using System.Security.Cryptography;
 using System.Text;
 
 namespace mon_app
 {
+    public enum ResultatEnregistrementEmprunt
+    {
+        Enregistre,
+        LivreIndisponible,
+        MembreEnRetard,
+        LimiteEmpruntsAtteinte,
+        MembreIntrouvable,
+        DateRetourInvalide
+    }
+
+    public sealed record PageDonnees(DataTable Donnees, int Total);
+
     public static class Data
     {
         public static readonly string ConnectionString =
              @"Server=localhost\DS2;Database=Gestion_Bibliotheque;Trusted_Connection=True;TrustServerCertificate=True;";
 
+        private static void AjouterParametresPagination(SqlCommand commande, int pageIndex, int taillePage)
+        {
+            if (pageIndex < 0 || taillePage is < 1 or > PaginationGrille.TaillePage)
+            {
+                throw new ArgumentOutOfRangeException(nameof(pageIndex), "La page ou sa taille n’est pas valide.");
+            }
+
+            commande.Parameters.Add("@debut", SqlDbType.Int).Value = checked(pageIndex * taillePage);
+            commande.Parameters.Add("@taille", SqlDbType.Int).Value = taillePage;
+        }
+
+        private static PageDonnees LirePage(SqlCommand commande)
+        {
+            using SqlDataAdapter adaptateur = new SqlDataAdapter(commande);
+            DataTable donnees = new DataTable();
+            adaptateur.Fill(donnees);
+            int total = donnees.Rows.Count == 0 ? 0 : Convert.ToInt32(donnees.Rows[0]["total_lignes"]);
+            if (donnees.Columns.Contains("total_lignes"))
+            {
+                donnees.Columns.Remove("total_lignes");
+            }
+            return new PageDonnees(donnees, total);
+        }
 
         public static string Hasher(string motDePasse)
         {
@@ -58,9 +94,79 @@ namespace mon_app
                 }
             }
         }
-        //ajouter un membre
+        public static bool AdresseEmailValide(string email)
+        {
+            if (string.IsNullOrWhiteSpace(email))
+            {
+                return false;
+            }
+
+            string adresse = email.Trim();
+            return MailAddress.TryCreate(adresse, out MailAddress? resultat) &&
+                   string.Equals(resultat.Address, adresse, StringComparison.OrdinalIgnoreCase);
+        }
+
+        private static void ValiderMembre(string nom, string prenom, string email)
+        {
+            if (string.IsNullOrWhiteSpace(nom) || string.IsNullOrWhiteSpace(prenom))
+            {
+                throw new ArgumentException("Le nom et le prénom du membre sont obligatoires.");
+            }
+
+            if (!AdresseEmailValide(email))
+            {
+                throw new ArgumentException("L’adresse email du membre n’est pas valide.", nameof(email));
+            }
+        }
+
+        private static void ValiderLivre(string titre, int? idAuteur, int? idCategorie,
+                                         int annee, decimal prix, int nbExemplaires)
+        {
+            if (string.IsNullOrWhiteSpace(titre))
+            {
+                throw new ArgumentException("Le titre du livre est obligatoire.", nameof(titre));
+            }
+
+            if (!idAuteur.HasValue || idAuteur.Value <= 0 || !idCategorie.HasValue || idCategorie.Value <= 0)
+            {
+                throw new ArgumentException("Un auteur et une catégorie doivent être sélectionnés.");
+            }
+
+            if (annee < 1 || annee > DateTime.Today.Year)
+            {
+                throw new ArgumentOutOfRangeException(nameof(annee), "L’année doit être comprise entre 1 et l’année actuelle.");
+            }
+
+            if (prix < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(prix), "Le prix doit être positif ou nul.");
+            }
+
+            if (nbExemplaires < 0)
+            {
+                throw new ArgumentOutOfRangeException(nameof(nbExemplaires), "Le nombre d’exemplaires doit être positif ou nul.");
+            }
+        }
+
+        private static void ValiderNomAuteur(string nom, string prenom)
+        {
+            if (string.IsNullOrWhiteSpace(nom) || string.IsNullOrWhiteSpace(prenom))
+            {
+                throw new ArgumentException("Le nom et le prénom de l’auteur sont obligatoires.");
+            }
+        }
+
+        private static void ValiderLibelleCategorie(string libelle)
+        {
+            if (string.IsNullOrWhiteSpace(libelle))
+            {
+                throw new ArgumentException("Le libellé de la catégorie est obligatoire.", nameof(libelle));
+            }
+        }
+
         public static bool AjouterMembre(string nom, string prenom, string email, DateTime dateInscription)
         {
+            ValiderMembre(nom, prenom, email);
             using (SqlConnection cnx = new SqlConnection(ConnectionString))
             {
                 cnx.Open();
@@ -88,6 +194,21 @@ namespace mon_app
                 }
 
             }
+        }
+
+        public static PageDonnees ListeMembresPage(string recherche, int pageIndex, int taillePage)
+        {
+            using SqlConnection cnx = new SqlConnection(ConnectionString);
+            using SqlCommand cmd = new SqlCommand(
+                @"SELECT id_membre, nom, prenom, email, date_inscription,
+                         COUNT(*) OVER() AS total_lignes
+                  FROM Membres
+                  WHERE nom LIKE @recherche OR prenom LIKE @recherche OR email LIKE @recherche
+                  ORDER BY nom, prenom, id_membre
+                  OFFSET @debut ROWS FETCH NEXT @taille ROWS ONLY", cnx);
+            cmd.Parameters.AddWithValue("@recherche", "%" + recherche + "%");
+            AjouterParametresPagination(cmd, pageIndex, taillePage);
+            return LirePage(cmd);
         }
 
         public static DataTable ListeMembres(string recherche = "")
@@ -118,6 +239,7 @@ namespace mon_app
 
         public static bool ModifierMembre(int idMembre, string nom, string prenom, string email, DateTime dateInscription)
         {
+            ValiderMembre(nom, prenom, email);
             using SqlConnection cnx = new SqlConnection(ConnectionString);
             using SqlCommand cmd = new SqlCommand(
                 @"UPDATE Membres
@@ -140,6 +262,28 @@ namespace mon_app
             cmd.Parameters.AddWithValue("@id", idMembre);
             cnx.Open();
             return cmd.ExecuteNonQuery() > 0;
+        }
+
+        public static PageDonnees ListeAuteursGestionPage(string recherche, int pageIndex, int taillePage)
+        {
+            using SqlConnection cnx = new SqlConnection(ConnectionString);
+            using SqlCommand cmd = new SqlCommand(
+                @"SELECT a.id_Auteur, a.nom, a.prenom,
+                         COALESCE(a.nationalite, 'Non renseignée') AS nationalite,
+                         COUNT(l.id_livre) AS nombre_livres,
+                         COUNT(*) OVER() AS total_lignes
+                  FROM Auteurs a
+                  LEFT JOIN livre l ON l.id_auteur = a.id_Auteur
+                  WHERE CAST(a.id_Auteur AS nvarchar(20)) LIKE @recherche
+                     OR a.nom LIKE @recherche
+                     OR a.prenom LIKE @recherche
+                     OR a.nationalite LIKE @recherche
+                  GROUP BY a.id_Auteur, a.nom, a.prenom, a.nationalite
+                  ORDER BY a.nom, a.prenom, a.id_Auteur
+                  OFFSET @debut ROWS FETCH NEXT @taille ROWS ONLY", cnx);
+            cmd.Parameters.AddWithValue("@recherche", "%" + recherche + "%");
+            AjouterParametresPagination(cmd, pageIndex, taillePage);
+            return LirePage(cmd);
         }
 
         public static DataTable ListeAuteursGestion(string recherche = "")
@@ -176,6 +320,7 @@ namespace mon_app
 
         public static void AjouterAuteur(string nom, string prenom, string nationalite)
         {
+            ValiderNomAuteur(nom, prenom);
             using SqlConnection cnx = new SqlConnection(ConnectionString);
             using SqlCommand cmd = new SqlCommand(
                 @"INSERT INTO Auteurs (nom, prenom, nationalite)
@@ -189,6 +334,7 @@ namespace mon_app
 
         public static bool ModifierAuteur(int idAuteur, string nom, string prenom, string nationalite)
         {
+            ValiderNomAuteur(nom, prenom);
             using SqlConnection cnx = new SqlConnection(ConnectionString);
             using SqlCommand cmd = new SqlCommand(
                 @"UPDATE Auteurs
@@ -209,6 +355,36 @@ namespace mon_app
             cmd.Parameters.AddWithValue("@id", idAuteur);
             cnx.Open();
             return cmd.ExecuteNonQuery() > 0;
+        }
+
+        public static PageDonnees ListeLivresPage(string motCle, int? idAuteur, int? idCategorie,
+                                                   int? annee, bool disponiblesUniquement,
+                                                   int pageIndex, int taillePage)
+        {
+            using SqlConnection cnx = new SqlConnection(ConnectionString);
+            using SqlCommand cmd = new SqlCommand(
+                @"SELECT l.id_livre, l.titre,
+                         a.prenom + ' ' + a.nom AS auteur,
+                         c.libelle AS categorie,
+                         l.annee_publication, l.prix, l.nb_exemplaires,
+                         COUNT(*) OVER() AS total_lignes
+                  FROM livre l
+                  LEFT JOIN Auteurs a ON a.id_Auteur = l.id_auteur
+                  LEFT JOIN Categories c ON c.id_categorie = l.id_categorie
+                  WHERE (l.titre LIKE @k OR a.nom LIKE @k OR a.prenom LIKE @k OR c.libelle LIKE @k)
+                    AND (@idAuteur IS NULL OR l.id_auteur = @idAuteur)
+                    AND (@idCategorie IS NULL OR l.id_categorie = @idCategorie)
+                    AND (@annee IS NULL OR l.annee_publication = @annee)
+                    AND (@disponibles = 0 OR l.nb_exemplaires > 0)
+                  ORDER BY l.titre, l.id_livre
+                  OFFSET @debut ROWS FETCH NEXT @taille ROWS ONLY", cnx);
+            cmd.Parameters.AddWithValue("@k", "%" + motCle + "%");
+            cmd.Parameters.Add("@idAuteur", SqlDbType.Int).Value = idAuteur.HasValue ? idAuteur.Value : DBNull.Value;
+            cmd.Parameters.Add("@idCategorie", SqlDbType.Int).Value = idCategorie.HasValue ? idCategorie.Value : DBNull.Value;
+            cmd.Parameters.Add("@annee", SqlDbType.Int).Value = annee.HasValue ? annee.Value : DBNull.Value;
+            cmd.Parameters.Add("@disponibles", SqlDbType.Bit).Value = disponiblesUniquement;
+            AjouterParametresPagination(cmd, pageIndex, taillePage);
+            return LirePage(cmd);
         }
 
         public static DataTable ListeLivres(string motCle, int? idAuteur = null, int? idCategorie = null,
@@ -259,6 +435,7 @@ namespace mon_app
         public static bool AjouterLivre(string titre, int? idAuteur, int? idCategorie,
                                         int annee, decimal prix, int nbExemplaires)
         {
+            ValiderLivre(titre, idAuteur, idCategorie, annee, prix, nbExemplaires);
             using (SqlConnection cnx = new SqlConnection(ConnectionString))
             using (SqlCommand cmd = new SqlCommand(
                 @"INSERT INTO livre (titre, id_auteur, id_categorie, annee_publication, prix, nb_exemplaires)
@@ -326,6 +503,20 @@ namespace mon_app
             }
         }
 
+        public static PageDonnees ListeCategoriesGestionPage(string recherche, int pageIndex, int taillePage)
+        {
+            using SqlConnection cnx = new SqlConnection(ConnectionString);
+            using SqlCommand cmd = new SqlCommand(
+                @"SELECT id_categorie, libelle, COUNT(*) OVER() AS total_lignes
+                  FROM Categories
+                  WHERE CAST(id_categorie AS nvarchar(20)) LIKE @recherche OR libelle LIKE @recherche
+                  ORDER BY libelle, id_categorie
+                  OFFSET @debut ROWS FETCH NEXT @taille ROWS ONLY", cnx);
+            cmd.Parameters.AddWithValue("@recherche", "%" + recherche + "%");
+            AjouterParametresPagination(cmd, pageIndex, taillePage);
+            return LirePage(cmd);
+        }
+
         public static DataTable ListeCategoriesGestion(string recherche = "")
         {
             using SqlConnection cnx = new SqlConnection(ConnectionString);
@@ -354,6 +545,7 @@ namespace mon_app
 
         public static bool AjouterCategorie(string libelle)
         {
+            ValiderLibelleCategorie(libelle);
             using SqlConnection cnx = new SqlConnection(ConnectionString);
             using SqlCommand cmd = new SqlCommand(
                 "INSERT INTO Categories (libelle) VALUES (@libelle)", cnx);
@@ -364,6 +556,7 @@ namespace mon_app
 
         public static bool ModifierCategorie(int idCategorie, string libelle)
         {
+            ValiderLibelleCategorie(libelle);
             using SqlConnection cnx = new SqlConnection(ConnectionString);
             using SqlCommand cmd = new SqlCommand(
                 "UPDATE Categories SET libelle = @libelle WHERE id_categorie = @id", cnx);
@@ -386,6 +579,7 @@ namespace mon_app
         public static bool ModifierLivre(int idLivre, string titre, int? idAuteur, int? idCategorie,
                                          int annee, decimal prix, int nbExemplaires)
         {
+            ValiderLivre(titre, idAuteur, idCategorie, annee, prix, nbExemplaires);
             using (SqlConnection cnx = new SqlConnection(ConnectionString))
             using (SqlCommand cmd = new SqlCommand(
                 @"UPDATE livre
@@ -406,14 +600,55 @@ namespace mon_app
         }
 
 
-    public static bool EnregistrerEmprunt(int idMembre, int idLivre, DateTime dateEmprunt, DateTime dateRetourPrevue)
+    public static ResultatEnregistrementEmprunt EnregistrerEmprunt(
+        int idMembre, int idLivre, DateTime dateEmprunt, DateTime dateRetourPrevue)
     {
+        if (idMembre <= 0 || idLivre <= 0 || dateRetourPrevue.Date < dateEmprunt.Date)
+        {
+            return ResultatEnregistrementEmprunt.DateRetourInvalide;
+        }
+
         using SqlConnection cnx = new SqlConnection(ConnectionString);
         cnx.Open();
-        using SqlTransaction transaction = cnx.BeginTransaction();
+        using SqlTransaction transaction = cnx.BeginTransaction(IsolationLevel.Serializable);
 
         try
         {
+            using SqlCommand verrouillerMembre = new SqlCommand(
+                "SELECT id_membre FROM Membres WITH (UPDLOCK, HOLDLOCK) WHERE id_membre = @idMembre",
+                cnx, transaction);
+            verrouillerMembre.Parameters.AddWithValue("@idMembre", idMembre);
+            if (verrouillerMembre.ExecuteScalar() == null)
+            {
+                transaction.Rollback();
+                return ResultatEnregistrementEmprunt.MembreIntrouvable;
+            }
+
+            using SqlCommand verifierEmprunts = new SqlCommand(
+                @"SELECT COUNT(CASE WHEN date_retour_prevue < CAST(GETDATE() AS date) THEN 1 END),
+                         COUNT(*)
+                  FROM Emprunts WITH (UPDLOCK, HOLDLOCK)
+                  WHERE id_membre = @idMembre AND date_retour_effective IS NULL",
+                cnx, transaction);
+            verifierEmprunts.Parameters.AddWithValue("@idMembre", idMembre);
+            using SqlDataReader lecteur = verifierEmprunts.ExecuteReader();
+            lecteur.Read();
+            int empruntsEnRetard = lecteur.GetInt32(0);
+            int empruntsActifs = lecteur.GetInt32(1);
+            lecteur.Close();
+
+            if (empruntsEnRetard > 0)
+            {
+                transaction.Rollback();
+                return ResultatEnregistrementEmprunt.MembreEnRetard;
+            }
+
+            if (empruntsActifs >= 3)
+            {
+                transaction.Rollback();
+                return ResultatEnregistrementEmprunt.LimiteEmpruntsAtteinte;
+            }
+
             using SqlCommand verifierDisponibilite = new SqlCommand(
                 @"UPDATE livre
                   SET nb_exemplaires = nb_exemplaires - 1
@@ -422,7 +657,7 @@ namespace mon_app
             if (verifierDisponibilite.ExecuteNonQuery() == 0)
             {
                 transaction.Rollback();
-                return false;
+                return ResultatEnregistrementEmprunt.LivreIndisponible;
             }
 
             using SqlCommand insererEmprunt = new SqlCommand(
@@ -434,7 +669,7 @@ namespace mon_app
             insererEmprunt.Parameters.AddWithValue("@dateRetourPrevue", dateRetourPrevue.Date);
             insererEmprunt.ExecuteNonQuery();
             transaction.Commit();
-            return true;
+            return ResultatEnregistrementEmprunt.Enregistre;
         }
         catch
         {
@@ -501,6 +736,45 @@ namespace mon_app
     }
 
     // Liste des emprunts. Le JOIN remplace les id par le nom du membre et le titre du livre.
+    public static PageDonnees ListeSuiviEmpruntsPage(
+        int? idMembre, string statut, DateTime? dateDebut, DateTime? dateFin,
+        int pageIndex, int taillePage)
+    {
+        using SqlConnection cnx = new SqlConnection(ConnectionString);
+        using SqlCommand cmd = new SqlCommand(
+            @"SELECT e.id_Emprunt,
+                     e.id_membre,
+                     m.prenom + ' ' + m.nom AS membre,
+                     l.titre AS livre,
+                     e.date_emprunt,
+                     e.date_retour_prevue,
+                     e.date_retour_effective,
+                     CASE
+                         WHEN e.date_retour_effective IS NOT NULL THEN N'Retourné'
+                         WHEN e.date_retour_prevue < CAST(GETDATE() AS date) THEN N'En retard'
+                         ELSE N'En cours'
+                     END AS statut,
+                     COUNT(*) OVER() AS total_lignes
+              FROM Emprunts e
+              LEFT JOIN membres m ON m.id_membre = e.id_membre
+              LEFT JOIN livre l ON l.id_livre = e.id_livre
+              WHERE (@idMembre IS NULL OR e.id_membre = @idMembre)
+                AND (@statut = N'Tous les statuts' OR
+                     (@statut = N'En cours' AND e.date_retour_effective IS NULL AND e.date_retour_prevue >= CAST(GETDATE() AS date)) OR
+                     (@statut = N'En retard' AND e.date_retour_effective IS NULL AND e.date_retour_prevue < CAST(GETDATE() AS date)) OR
+                     (@statut = N'Retourné' AND e.date_retour_effective IS NOT NULL))
+                AND (@dateDebut IS NULL OR e.date_emprunt >= @dateDebut)
+                AND (@dateFin IS NULL OR e.date_emprunt < @dateFin)
+              ORDER BY e.date_emprunt DESC, e.id_Emprunt DESC
+              OFFSET @debut ROWS FETCH NEXT @taille ROWS ONLY", cnx);
+        cmd.Parameters.Add("@idMembre", SqlDbType.Int).Value = idMembre.HasValue ? idMembre.Value : DBNull.Value;
+        cmd.Parameters.Add("@statut", SqlDbType.NVarChar, 30).Value = statut;
+        cmd.Parameters.Add("@dateDebut", SqlDbType.Date).Value = dateDebut.HasValue ? dateDebut.Value.Date : DBNull.Value;
+        cmd.Parameters.Add("@dateFin", SqlDbType.Date).Value = dateFin.HasValue ? dateFin.Value.Date : DBNull.Value;
+        AjouterParametresPagination(cmd, pageIndex, taillePage);
+        return LirePage(cmd);
+    }
+
     public static DataTable ListeSuiviEmprunts(int? idMembre, string statut, DateTime? dateDebut, DateTime? dateFin)
     {
         using SqlConnection cnx = new SqlConnection(ConnectionString);
@@ -535,6 +809,28 @@ namespace mon_app
         DataTable dt = new DataTable();
         da.Fill(dt);
         return dt;
+    }
+
+    public static PageDonnees ListeEmpruntsPage(int? idMembre, int pageIndex, int taillePage)
+    {
+        using SqlConnection cnx = new SqlConnection(ConnectionString);
+        using SqlCommand cmd = new SqlCommand(
+            @"SELECT e.id_Emprunt,
+                     m.prenom + ' ' + m.nom AS membre,
+                     l.titre AS livre,
+                     e.date_emprunt,
+                     e.date_retour_prevue,
+                     e.date_retour_effective,
+                     COUNT(*) OVER() AS total_lignes
+              FROM Emprunts e
+              LEFT JOIN membres m ON m.id_membre = e.id_membre
+              LEFT JOIN livre l ON l.id_livre = e.id_livre
+              WHERE (@idMembre IS NULL OR e.id_membre = @idMembre)
+              ORDER BY e.date_emprunt DESC, e.id_Emprunt DESC
+              OFFSET @debut ROWS FETCH NEXT @taille ROWS ONLY", cnx);
+        cmd.Parameters.Add("@idMembre", SqlDbType.Int).Value = idMembre.HasValue ? idMembre.Value : DBNull.Value;
+        AjouterParametresPagination(cmd, pageIndex, taillePage);
+        return LirePage(cmd);
     }
 
     public static DataTable ListeEmprunts(int? idMembre = null)

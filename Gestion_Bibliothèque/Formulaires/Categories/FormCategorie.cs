@@ -5,9 +5,15 @@ namespace mon_app
 {
     public partial class FormCategorie : Form
     {
+        private readonly PaginationGrille pagination;
+
         public FormCategorie()
         {
             InitializeComponent();
+            pagination = new PaginationGrille(contentPanel, categoriesGrid);
+            pagination.PageChanged += async (_, _) => await ChargerCategoriesAsync();
+            RaccourcisClavier.ConfigurerListe(this, () => rechercheTextBox.Focus(),
+                () => ajouterButton.PerformClick(), () => _ = ChargerCategoriesAsync());
             Load += async (_, _) => await ChargerCategoriesAsync();
         }
 
@@ -16,12 +22,20 @@ namespace mon_app
             try
             {
                 string recherche = rechercheTextBox.Text.Trim();
+                PageDonnees page = default!;
                 await IndicateurChargement.ExecuterAsync(this, async () =>
                 {
-                    DataTable categories = await Task.Run(() => Data.ListeCategoriesGestion(recherche));
-                    categoriesGrid.DataSource = categories;
-                    categoriesGrid.ClearSelection();
+                    page = await Task.Run(() => Data.ListeCategoriesGestionPage(
+                        recherche, pagination.PageIndex, PaginationGrille.TaillePage));
                 });
+                if (pagination.DefinirTotal(page.Total))
+                {
+                    page = await Task.Run(() => Data.ListeCategoriesGestionPage(
+                        recherche, pagination.PageIndex, PaginationGrille.TaillePage));
+                    pagination.DefinirTotal(page.Total);
+                }
+                categoriesGrid.DataSource = page.Donnees;
+                categoriesGrid.ClearSelection();
             }
             catch (SqlException ex)
             {
@@ -41,6 +55,7 @@ namespace mon_app
 
         private async void rechercheTextBox_TextChanged(object? sender, EventArgs e)
         {
+            pagination.Reinitialiser();
             await ChargerCategoriesAsync();
         }
 

@@ -12,6 +12,7 @@ namespace mon_app
     public partial class FormEmprunt : Form
     {
         private readonly int? idMembre;
+        private readonly PaginationGrille pagination;
 
         public FormEmprunt() : this(null)
         {
@@ -25,6 +26,10 @@ namespace mon_app
         {
             InitializeComponent();
             this.idMembre = idMembre;
+            pagination = new PaginationGrille(this, dataGridView1, margeBasse: 60);
+            pagination.PageChanged += async (_, _) => await ChargerGrilleAsync();
+            RaccourcisClavier.ConfigurerListe(this, null, null,
+                () => _ = ChargerGrilleAsync());
             if (idMembre.HasValue)
             {
                 Text = "Historique des emprunts du membre";
@@ -37,13 +42,21 @@ namespace mon_app
         {
             try
             {
+                PageDonnees page = default!;
                 await IndicateurChargement.ExecuterAsync(this, async () =>
                 {
-                    DataTable emprunts = await Task.Run(() => Data.ListeEmprunts(idMembre));
-                    dataGridView1.DataSource = emprunts;
+                    page = await Task.Run(() => Data.ListeEmpruntsPage(
+                        idMembre, pagination.PageIndex, PaginationGrille.TaillePage));
                 });
+                if (pagination.DefinirTotal(page.Total))
+                {
+                    page = await Task.Run(() => Data.ListeEmpruntsPage(
+                        idMembre, pagination.PageIndex, PaginationGrille.TaillePage));
+                    pagination.DefinirTotal(page.Total);
+                }
+                dataGridView1.DataSource = page.Donnees;
 
-                dataGridView1.Columns["id_Emprunt"].Visible = false;   // l'id sert au code, pas à l'utilisateur
+                dataGridView1.Columns["id_Emprunt"].Visible = false;
                 dataGridView1.Columns["membre"].HeaderText = "Membre";
                 dataGridView1.Columns["livre"].HeaderText = "Livre";
                 dataGridView1.Columns["date_emprunt"].HeaderText = "Date d'emprunt";

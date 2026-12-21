@@ -1,4 +1,6 @@
 using Microsoft.Data.SqlClient;
+using QuestPDF.Fluent;
+using QuestPDF.Helpers;
 using System.Data;
 using System.Drawing.Drawing2D;
 using System.Globalization;
@@ -24,6 +26,7 @@ namespace mon_app
         public FormStatistiques()
         {
             InitializeComponent();
+            QuestPDF.Settings.License = QuestPDF.Infrastructure.LicenseType.Community;
             scrollPanel.ClientSizeChanged += scrollPanel_ClientSizeChanged;
             AjusterLargeurContenu();
         }
@@ -369,7 +372,117 @@ namespace mon_app
 
         private void exportPdfButton_Click(object? sender, EventArgs e)
         {
-            AfficherStatut("L’export PDF sera ajouté après validation de cette interface.");
+            if (_empruntsEnRetard is null)
+            {
+                MessageBox.Show(this, "Les statistiques doivent être chargées avant l’export.",
+                    "Export PDF", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                return;
+            }
+
+            using SaveFileDialog dialogue = new SaveFileDialog
+            {
+                AddExtension = true,
+                DefaultExt = "pdf",
+                FileName = $"emprunts_en_retard_{DateTime.Now:yyyyMMdd}.pdf",
+                Filter = "Fichier PDF (*.pdf)|*.pdf",
+                Title = "Exporter les emprunts en retard en PDF"
+            };
+
+            if (dialogue.ShowDialog(this) != DialogResult.OK)
+            {
+                return;
+            }
+
+            try
+            {
+                Document.Create(container =>
+                {
+                    container.Page(page =>
+                    {
+                        page.Size(PageSizes.A4);
+                        page.Margin(30);
+                        page.DefaultTextStyle(x => x.FontSize(10));
+
+                        page.Header().Text("Emprunts en retard")
+                            .SemiBold().FontSize(18).FontColor("#243F36");
+
+                        page.Content().PaddingTop(15).Column(column =>
+                        {
+                            column.Item().Text($"Liste générée le {DateTime.Now:dd/MM/yyyy à HH:mm}")
+                                .FontSize(9).FontColor("#5B5B56");
+
+                            if (_empruntsEnRetard.Rows.Count == 0)
+                            {
+                                column.Item().PaddingTop(20).Text("Aucun emprunt en retard.");
+                                return;
+                            }
+
+                            column.Item().PaddingTop(15).Table(table =>
+                            {
+                                table.ColumnsDefinition(columns =>
+                                {
+                                    columns.RelativeColumn(3);
+                                    columns.RelativeColumn(3);
+                                    columns.RelativeColumn(2);
+                                    columns.RelativeColumn(2);
+                                });
+
+                                table.Header(header =>
+                                {
+                                    header.Cell().Element(CelluleEnTete).Text("Membre");
+                                    header.Cell().Element(CelluleEnTete).Text("Livre");
+                                    header.Cell().Element(CelluleEnTete).Text("Retour prévu");
+                                    header.Cell().Element(CelluleEnTete).Text("Statut");
+                                });
+
+                                foreach (DataRow emprunt in _empruntsEnRetard.Rows)
+                                {
+                                    table.Cell().Element(CelluleTableau)
+                                        .Text(Convert.ToString(emprunt["membre"]));
+                                    table.Cell().Element(CelluleTableau)
+                                        .Text(Convert.ToString(emprunt["livre"]));
+                                    table.Cell().Element(CelluleTableau)
+                                        .Text(Convert.ToDateTime(emprunt["date_retour_prevue"])
+                                            .ToString("dd/MM/yyyy", CultureInfo.GetCultureInfo("fr-FR")));
+                                    table.Cell().Element(CelluleTableau)
+                                        .Text("En retard");
+                                }
+                            });
+                        });
+
+                        page.Footer().AlignCenter().Text(text =>
+                        {
+                            text.Span("Page ");
+                            text.CurrentPageNumber();
+                            text.Span(" / ");
+                            text.TotalPages();
+                        });
+                    });
+                }).GeneratePdf(dialogue.FileName);
+
+                AfficherStatut("Export PDF enregistré.");
+            }
+            catch (IOException ex)
+            {
+                MessageBox.Show(this, $"Impossible d’écrire le fichier PDF.\n\n{ex.Message}",
+                    "Erreur d’export", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+            catch (UnauthorizedAccessException ex)
+            {
+                MessageBox.Show(this, $"L’accès au fichier PDF a été refusé.\n\n{ex.Message}",
+                    "Erreur d’export", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            }
+        }
+
+        private static QuestPDF.Infrastructure.IContainer CelluleEnTete(QuestPDF.Infrastructure.IContainer container)
+        {
+            return container.Background("#E7F1E8").Padding(6).BorderBottom(1)
+                .BorderColor("#243F36");
+        }
+
+        private static QuestPDF.Infrastructure.IContainer CelluleTableau(QuestPDF.Infrastructure.IContainer container)
+        {
+            return container.BorderBottom(1).BorderColor("#E8E2D8").Padding(6);
         }
 
         private void AfficherStatut(string message)

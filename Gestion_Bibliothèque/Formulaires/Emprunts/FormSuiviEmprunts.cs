@@ -6,10 +6,15 @@ namespace mon_app
     public partial class FormSuiviEmprunts : Form
     {
         private bool filtresInitialises;
+        private readonly PaginationGrille pagination;
 
         public FormSuiviEmprunts()
         {
             InitializeComponent();
+            pagination = new PaginationGrille(contentPanel, empruntsGrid);
+            pagination.PageChanged += async (_, _) => await ChargerEmpruntsAsync();
+            RaccourcisClavier.ConfigurerListe(this, () => membreFilter.Focus(), null,
+                () => _ = ChargerEmpruntsAsync());
             contentPanel.SizeChanged += OrganiserFiltres;
             OrganiserFiltres(this, EventArgs.Empty);
             Load += async (_, _) =>
@@ -77,12 +82,22 @@ namespace mon_app
                 string statut = Convert.ToString(statutFilter.SelectedItem) ?? "Tous les statuts";
                 (DateTime? dateDebut, DateTime? dateFin) = PeriodeSelectionnee();
 
+                PageDonnees page = default!;
                 await IndicateurChargement.ExecuterAsync(this, async () =>
                 {
-                    DataTable emprunts = await Task.Run(() => Data.ListeSuiviEmprunts(idMembre, statut, dateDebut, dateFin));
-                    empruntsGrid.DataSource = emprunts;
-                    empruntsGrid.ClearSelection();
+                    page = await Task.Run(() => Data.ListeSuiviEmpruntsPage(
+                        idMembre, statut, dateDebut, dateFin,
+                        pagination.PageIndex, PaginationGrille.TaillePage));
                 });
+                if (pagination.DefinirTotal(page.Total))
+                {
+                    page = await Task.Run(() => Data.ListeSuiviEmpruntsPage(
+                        idMembre, statut, dateDebut, dateFin,
+                        pagination.PageIndex, PaginationGrille.TaillePage));
+                    pagination.DefinirTotal(page.Total);
+                }
+                empruntsGrid.DataSource = page.Donnees;
+                empruntsGrid.ClearSelection();
             }
             catch (SqlException ex)
             {
@@ -107,6 +122,7 @@ namespace mon_app
         {
             if (filtresInitialises && membreFilter.SelectedIndex >= 0 && statutFilter.SelectedIndex >= 0 && periodeFilter.SelectedIndex >= 0)
             {
+                pagination.Reinitialiser();
                 await ChargerEmpruntsAsync();
             }
         }

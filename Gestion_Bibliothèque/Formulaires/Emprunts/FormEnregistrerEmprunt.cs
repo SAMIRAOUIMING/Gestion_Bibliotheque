@@ -83,9 +83,9 @@ namespace mon_app
 
             DateTime dateEmprunt = dateEmpruntPicker.Value.Date;
             DateTime dateRetour = dateRetourPicker.Value.Date;
-            if (dateRetour <= dateEmprunt)
+            if (dateRetour < dateEmprunt)
             {
-                MessageBox.Show(this, "La date de retour prévue doit être après la date d'emprunt.",
+                MessageBox.Show(this, "La date de retour prévue ne peut pas être antérieure à la date d'emprunt.",
                                 "Erreur", MessageBoxButtons.OK, MessageBoxIcon.Error);
                 dateRetourPicker.Focus();
                 return;
@@ -93,18 +93,38 @@ namespace mon_app
 
             try
             {
-                bool enregistre = Data.EnregistrerEmprunt(
+                ResultatEnregistrementEmprunt resultat = Data.EnregistrerEmprunt(
                     Convert.ToInt32(membreComboBox.SelectedValue),
                     Convert.ToInt32(livreComboBox.SelectedValue),
                     dateEmprunt,
                     dateRetour);
 
-                if (!enregistre)
+                switch (resultat)
                 {
-                    MessageBox.Show(this, "Ce livre n'est plus disponible. Choisissez un autre livre.",
-                                    "Indisponible", MessageBoxButtons.OK, MessageBoxIcon.Warning);
-                    await ChargerListesAsync();
-                    return;
+                    case ResultatEnregistrementEmprunt.LivreIndisponible:
+                        MessageBox.Show(this, "Ce livre n'est plus disponible. Choisissez un autre livre.",
+                                        "Indisponible", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        await ChargerListesAsync();
+                        return;
+                    case ResultatEnregistrementEmprunt.MembreEnRetard:
+                        MessageBox.Show(this, "Ce membre a un emprunt en retard. Il doit rendre le livre avant d'en emprunter un autre.",
+                                        "Emprunt refusé", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        return;
+                    case ResultatEnregistrementEmprunt.LimiteEmpruntsAtteinte:
+                        MessageBox.Show(this, "Ce membre a déjà atteint la limite de 3 emprunts en cours.",
+                                        "Limite atteinte", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        return;
+                    case ResultatEnregistrementEmprunt.MembreIntrouvable:
+                        MessageBox.Show(this, "Ce membre n'existe plus. Actualisez la liste et réessayez.",
+                                        "Emprunt refusé", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                        await ChargerListesAsync();
+                        return;
+                    case ResultatEnregistrementEmprunt.DateRetourInvalide:
+                        MessageBox.Show(this, "La date de retour prévue ne peut pas être antérieure à la date d'emprunt.",
+                                        "Erreur", MessageBoxButtons.OK, MessageBoxIcon.Error);
+                        return;
+                    case ResultatEnregistrementEmprunt.Enregistre:
+                        break;
                 }
 
                 MessageBox.Show(this, "L'emprunt a été enregistré avec succès.", "Succès",

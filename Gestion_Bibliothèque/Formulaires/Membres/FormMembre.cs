@@ -5,9 +5,15 @@ namespace mon_app
 {
     public partial class FormMembre : Form
     {
+        private readonly PaginationGrille pagination;
+
         public FormMembre()
         {
             InitializeComponent();
+            pagination = new PaginationGrille(contentPanel, membresGrid);
+            pagination.PageChanged += async (_, _) => await ChargerMembresAsync();
+            RaccourcisClavier.ConfigurerListe(this, () => rechercheTextBox.Focus(),
+                () => ajouterButton.PerformClick(), () => _ = ChargerMembresAsync());
             Load += async (_, _) => await ChargerMembresAsync();
         }
 
@@ -16,24 +22,33 @@ namespace mon_app
             try
             {
                 string recherche = rechercheTextBox.Text.Trim();
+                PageDonnees page = default!;
                 await IndicateurChargement.ExecuterAsync(this, async () =>
                 {
-                    DataTable membres = await Task.Run(() => Data.ListeMembres(recherche));
-                    membresGrid.DataSource = membres;
-
-                    int dernierIndex = membresGrid.Columns.Count - 1;
-                    membresGrid.Columns["supprimerAction"].DisplayIndex = dernierIndex;
-                    membresGrid.Columns["modifierAction"].DisplayIndex = dernierIndex - 1;
-                    membresGrid.Columns["historiqueAction"].DisplayIndex = dernierIndex - 2;
-
-                    membresGrid.Columns["id_membre"].Visible = false;
-                    membresGrid.Columns["nom"].HeaderText = "Nom";
-                    membresGrid.Columns["prenom"].HeaderText = "Prénom";
-                    membresGrid.Columns["email"].HeaderText = "Email";
-                    membresGrid.Columns["date_inscription"].HeaderText = "Date d’inscription";
-                    membresGrid.Columns["date_inscription"].DefaultCellStyle.Format = "dd/MM/yyyy";
-                    membresGrid.ClearSelection();
+                    page = await Task.Run(() => Data.ListeMembresPage(
+                        recherche, pagination.PageIndex, PaginationGrille.TaillePage));
                 });
+                if (pagination.DefinirTotal(page.Total))
+                {
+                    page = await Task.Run(() => Data.ListeMembresPage(
+                        recherche, pagination.PageIndex, PaginationGrille.TaillePage));
+                    pagination.DefinirTotal(page.Total);
+                }
+                DataTable membres = page.Donnees;
+                membresGrid.DataSource = membres;
+
+                int dernierIndex = membresGrid.Columns.Count - 1;
+                membresGrid.Columns["supprimerAction"].DisplayIndex = dernierIndex;
+                membresGrid.Columns["modifierAction"].DisplayIndex = dernierIndex - 1;
+                membresGrid.Columns["historiqueAction"].DisplayIndex = dernierIndex - 2;
+
+                membresGrid.Columns["id_membre"].Visible = false;
+                membresGrid.Columns["nom"].HeaderText = "Nom";
+                membresGrid.Columns["prenom"].HeaderText = "Prénom";
+                membresGrid.Columns["email"].HeaderText = "Email";
+                membresGrid.Columns["date_inscription"].HeaderText = "Date d’inscription";
+                membresGrid.Columns["date_inscription"].DefaultCellStyle.Format = "dd/MM/yyyy";
+                membresGrid.ClearSelection();
             }
             catch (SqlException ex)
             {
@@ -53,6 +68,7 @@ namespace mon_app
 
         private async void rechercheTextBox_TextChanged(object? sender, EventArgs e)
         {
+            pagination.Reinitialiser();
             await ChargerMembresAsync();
         }
 

@@ -74,8 +74,7 @@ namespace mon_app
                                 MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
-            // la formule de email
-            if (!mail.Contains("@") || !mail.Contains("."))
+            if (!Data.AdresseEmailValide(mail))
             {
                 MessageBox.Show("Adresse email invalide.", "Erreur",
                                 MessageBoxButtons.OK, MessageBoxIcon.Error);

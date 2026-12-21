@@ -6,10 +6,15 @@ namespace mon_app
     public partial class FormLivre : Form
     {
         private bool filtresCharges;
+        private readonly PaginationGrille pagination;
 
         public FormLivre()
         {
             InitializeComponent();
+            pagination = new PaginationGrille(this, dataGridlivre);
+            pagination.PageChanged += async (_, _) => await ChargerGrilleAsync();
+            RaccourcisClavier.ConfigurerListe(this, () => textBox1.Focus(),
+                () => addBookButton.PerformClick(), () => _ = ChargerGrilleAsync());
             filterPanel.SizeChanged += OrganiserFiltres;
             OrganiserFiltres(this, EventArgs.Empty);
             Load += async (_, _) =>
@@ -93,13 +98,22 @@ namespace mon_app
                 int? idCategorie = IdFiltre(categoryFilter);
                 bool disponiblesUniquement = availableOnlyCheckBox.Checked;
 
+                PageDonnees page = default!;
                 await IndicateurChargement.ExecuterAsync(this, async () =>
                 {
-                    DataTable livres = await Task.Run(() => Data.ListeLivres(
-                        recherche, idAuteur, idCategorie, annee, disponiblesUniquement));
-                    dataGridlivre.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
-                    dataGridlivre.DataSource = livres;
+                    page = await Task.Run(() => Data.ListeLivresPage(
+                        recherche, idAuteur, idCategorie, annee, disponiblesUniquement,
+                        pagination.PageIndex, PaginationGrille.TaillePage));
                 });
+                if (pagination.DefinirTotal(page.Total))
+                {
+                    page = await Task.Run(() => Data.ListeLivresPage(
+                        recherche, idAuteur, idCategorie, annee, disponiblesUniquement,
+                        pagination.PageIndex, PaginationGrille.TaillePage));
+                    pagination.DefinirTotal(page.Total);
+                }
+                dataGridlivre.AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill;
+                dataGridlivre.DataSource = page.Donnees;
 
                 dataGridlivre.Columns["id_livre"].Visible = false;
                 dataGridlivre.Columns["titre"].HeaderText = "Titre";
@@ -232,6 +246,7 @@ namespace mon_app
         {
             if (filtresCharges)
             {
+                pagination.Reinitialiser();
                 await ChargerGrilleAsync();
             }
         }

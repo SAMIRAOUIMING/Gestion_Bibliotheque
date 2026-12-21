@@ -22,23 +22,15 @@ namespace mon_app
                     listes = await Task.Run(() => (Data.ListeAuteurs(), Data.ListeCategories()));
                 });
 
-                DataRow aucunAuteur = listes.auteurs.NewRow();
-                aucunAuteur["id_Auteur"] = DBNull.Value;
-                aucunAuteur["auteur"] = "(Aucun)";
-                listes.auteurs.Rows.InsertAt(aucunAuteur, 0);
                 auteurComboBox.DataSource = listes.auteurs;
                 auteurComboBox.DisplayMember = "auteur";
                 auteurComboBox.ValueMember = "id_Auteur";
-                auteurComboBox.SelectedIndex = 0;
+                auteurComboBox.SelectedIndex = -1;
 
-                DataRow aucuneCategorie = listes.categories.NewRow();
-                aucuneCategorie["id_categorie"] = DBNull.Value;
-                aucuneCategorie["categorie"] = "(Aucune)";
-                listes.categories.Rows.InsertAt(aucuneCategorie, 0);
                 categorieComboBox.DataSource = listes.categories;
                 categorieComboBox.DisplayMember = "categorie";
                 categorieComboBox.ValueMember = "id_categorie";
-                categorieComboBox.SelectedIndex = 0;
+                categorieComboBox.SelectedIndex = -1;
             }
             catch (SqlException ex)
             {
@@ -58,9 +50,10 @@ namespace mon_app
                 return;
             }
 
-            if (!int.TryParse(anneeTextBox.Text.Trim(), out int annee))
+            if (!int.TryParse(anneeTextBox.Text.Trim(), out int annee) ||
+                annee < 1 || annee > DateTime.Today.Year)
             {
-                MessageBox.Show("Saisissez une année valide.", "Erreur",
+                MessageBox.Show($"Saisissez une année comprise entre 1 et {DateTime.Today.Year}.", "Erreur",
                                 MessageBoxButtons.OK, MessageBoxIcon.Error);
                 anneeTextBox.Focus();
                 return;
@@ -80,6 +73,13 @@ namespace mon_app
                 MessageBox.Show("Saisissez un nombre d'exemplaires valide et positif ou nul.", "Erreur",
                                 MessageBoxButtons.OK, MessageBoxIcon.Error);
                 exemplairesTextBox.Focus();
+                return;
+            }
+
+            if (IdSelectionne(auteurComboBox) is null || IdSelectionne(categorieComboBox) is null)
+            {
+                MessageBox.Show("Sélectionnez un auteur et une catégorie.", "Erreur",
+                                MessageBoxButtons.OK, MessageBoxIcon.Error);
                 return;
             }
 
